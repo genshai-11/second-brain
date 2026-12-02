@@ -10,12 +10,12 @@ const CONFIG_PATH = path.join(ROOT, "quartz.config.yaml")
 
 function loadConfig() {
   if (!fs.existsSync(CONFIG_PATH)) {
-    return { pageTitle: "Second Brain", baseUrl: "example.com", ignorePatterns: ["private", "templates", ".obsidian"] }
+    return { pageTitle: "Second Brain OS", baseUrl: "example.com", ignorePatterns: ["private", "templates", ".obsidian"] }
   }
   const parsed = YAML.parse(fs.readFileSync(CONFIG_PATH, "utf8")) ?? {}
   const cfg = parsed.configuration ?? {}
   return {
-    pageTitle: cfg.pageTitle ?? "Second Brain",
+    pageTitle: cfg.pageTitle ?? "Second Brain OS",
     baseUrl: String(cfg.baseUrl ?? "example.com").replace(/^https?:\/\//, "").replace(/\/+$/, ""),
     ignorePatterns: Array.isArray(cfg.ignorePatterns) ? cfg.ignorePatterns : ["private", "templates", ".obsidian"],
   }
@@ -42,7 +42,7 @@ function walkMarkdown(dir, ignoreSet, relBase = "") {
 function firstMeaningfulLine(markdown) {
   for (const rawLine of markdown.split(/\r?\n/)) {
     const line = rawLine.trim()
-    if (!line || line.startsWith("#") || line.startsWith("---") || line.startsWith("```")) continue
+    if (!line || line.startsWith("#") || line.startsWith("---") || line.startsWith("```") || line.startsWith(">")) continue
     return line.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1").slice(0, 160)
   }
   return ""
@@ -57,6 +57,16 @@ function sectionFor(relPath) {
   if (relPath === "index.md") return "Home"
   const top = relPath.split("/")[0]
   switch (top) {
+    case "memory":
+      return "Memory & Morning Brief"
+    case "self":
+      return "Self (Core Object)"
+    case "system":
+      return "System & Agent Protocol"
+    case "projects":
+      return "Projects"
+    case "ideas":
+      return "Ideas (Unbuilt Incubator)"
     case "plans":
       return "Plans & To-Dos"
     case "maps":
@@ -74,6 +84,11 @@ function sectionFor(relPath) {
 
 const SECTION_ORDER = [
   "Home",
+  "Memory & Morning Brief",
+  "Self (Core Object)",
+  "System & Agent Protocol",
+  "Projects",
+  "Ideas (Unbuilt Incubator)",
   "Plans & To-Dos",
   "Maps of Content",
   "Evergreen Notes",
@@ -101,11 +116,12 @@ function main() {
 
     const title = String(data.title ?? titleFromPath(relPath)).trim()
     const description = String(data.description ?? firstMeaningfulLine(parsed.content)).trim()
+    const objectType = data.object ? String(data.object).trim() : ""
+    const confidence = data.confidence ? String(data.confidence).trim() : ""
     const stage = data.stage ? String(data.stage).trim() : ""
     const status = data.status ? String(data.status).trim() : ""
     const tags = Array.isArray(data.tags) ? data.tags.map(String) : []
 
-    // Mirror raw Markdown into public/ so agents can fetch /<path>.md directly
     const outMdPath = path.join(PUBLIC_DIR, relPath)
     fs.mkdirSync(path.dirname(outMdPath), { recursive: true })
     fs.writeFileSync(outMdPath, raw, "utf8")
@@ -115,6 +131,8 @@ function main() {
       section: sectionFor(relPath),
       title,
       description,
+      objectType,
+      confidence,
       stage,
       status,
       tags,
@@ -141,7 +159,8 @@ function main() {
   const llmsLines = [
     `# ${pageTitle}`,
     "",
-    `> Public Second Brain, build-in-public daily diary, active plan tracker, and digital garden.`,
+    `> Build-in-public Personal Brain OS centered on self-awareness, personal limits, thinking models, projects, unbuilt ideas, and daily reflection.`,
+    `> Agent Fast-Onboarding Order: 1) ${baseOrigin}/system/agent-protocol.md -> 2) ${baseOrigin}/memory/morning-brief.md -> 3) ${baseOrigin}/memory/core-memory.md -> 4) ${baseOrigin}/self/identity.md`,
     `> Full corpus in a single file: ${baseOrigin}/llms-full.txt`,
     "",
   ]
@@ -160,7 +179,12 @@ function main() {
 
     llmsLines.push(`## ${section}`, "")
     for (const n of list) {
-      const meta = [n.stage && `stage: ${n.stage}`, n.status && `status: ${n.status}`]
+      const meta = [
+        n.objectType && `object: ${n.objectType}`,
+        n.confidence && `confidence: ${n.confidence}`,
+        n.stage && `stage: ${n.stage}`,
+        n.status && `status: ${n.status}`,
+      ]
         .filter(Boolean)
         .join(", ")
       const suffix = [n.description, meta ? `[${meta}]` : ""].filter(Boolean).join(" ")
